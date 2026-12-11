@@ -1799,8 +1799,20 @@ static ssize_t qpnp_hap_vmax_store(struct device *dev,
 	if (rc)
 		return rc;
 
-	hap->vmax_mv = data;
-	return count;
+	if (data < QPNP_HAP_VMAX_MIN_MV || data > QPNP_HAP_VMAX_MAX_MV)
+		return -EINVAL;
+
+	/*
+	 * Outside of auto mode VMAX is only programmed at probe, apply it now
+	 * so that the next vibration uses it.
+	 */
+	mutex_lock(&hap->lock);
+	rc = qpnp_hap_vmax_config(hap, data, false);
+	if (!rc)
+		hap->vmax_mv = data;
+	mutex_unlock(&hap->lock);
+
+	return rc < 0 ? rc : count;
 }
 
 /* sysfs attributes */
